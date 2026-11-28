@@ -6,7 +6,7 @@
 export const seoConfig = {
   // Site metadata
   siteName: "RCKT LATAM",
-  siteUrl: "https://rcktlatam.com",
+  siteUrl: "https://rckt.lat",
 
   // Default meta tags
   defaultMeta: {

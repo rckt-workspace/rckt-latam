@@ -10,6 +10,16 @@ import { extractToc, formatBlogDate } from "@/lib/blog.utils";
 import type { BlogPost } from "@/types/blog";
 
 const SITE_URL = "https://rckt.lat";
+const ONE_DAY_MS = 24 * 60 * 60 * 1000;
+
+/** True cuando updatedAt existe y es al menos un día posterior a publishedAt. */
+function wasUpdatedAfterPublish(publishedAt: string, updatedAt?: string): boolean {
+  if (!updatedAt) return false;
+  const published = new Date(publishedAt).getTime();
+  const updated = new Date(updatedAt).getTime();
+  if (Number.isNaN(published) || Number.isNaN(updated)) return false;
+  return updated - published >= ONE_DAY_MS;
+}
 
 export const Route = createFileRoute("/blog/$slug")({
   staticData: { sitemap: false },
@@ -34,6 +44,9 @@ export const Route = createFileRoute("/blog/$slug")({
       meta: [
         { title },
         { name: "description", content: description },
+        { name: "robots", content: "index, follow, max-image-preview:large" },
+        { property: "og:site_name", content: "RCKT" },
+        { property: "og:locale", content: "es_419" },
         { property: "og:title", content: title },
         { property: "og:description", content: description },
         { property: "og:type", content: "article" },
@@ -57,10 +70,48 @@ export const Route = createFileRoute("/blog/$slug")({
             description,
             datePublished: post.publishedAt,
             dateModified: post.updatedAt,
+            url: canonical,
+            inLanguage: "es",
+            articleSection: post.category,
+            ...(post.tags.length > 0 ? { keywords: post.tags.join(", ") } : {}),
             author: { "@type": "Organization", name: post.author.name },
-            publisher: { "@type": "Organization", name: "RCKT" },
+            publisher: {
+              "@type": "Organization",
+              name: "RCKT",
+              logo: {
+                "@type": "ImageObject",
+                url: "https://rckt.lat/apple-touch-icon.png",
+              },
+            },
             mainEntityOfPage: canonical,
             ...(image ? { image } : {}),
+          }),
+        },
+        {
+          type: "application/ld+json",
+          children: JSON.stringify({
+            "@context": "https://schema.org",
+            "@type": "BreadcrumbList",
+            itemListElement: [
+              {
+                "@type": "ListItem",
+                position: 1,
+                name: "Inicio",
+                item: `${SITE_URL}/`,
+              },
+              {
+                "@type": "ListItem",
+                position: 2,
+                name: "Blog",
+                item: `${SITE_URL}/blog`,
+              },
+              {
+                "@type": "ListItem",
+                position: 3,
+                name: post.title,
+                item: canonical,
+              },
+            ],
           }),
         },
       ],
@@ -135,6 +186,15 @@ function BlogArticlePage() {
                       </span>
                       <time dateTime={post.publishedAt}>{formatBlogDate(post.publishedAt)}</time>
                     </p>
+                    {wasUpdatedAfterPublish(post.publishedAt, post.updatedAt) && (
+                      <p className="blog-meta">
+                        <span>Actualizado el</span>
+                        <span className="blog-meta-dot" aria-hidden="true">
+                          •
+                        </span>
+                        <time dateTime={post.updatedAt}>{formatBlogDate(post.updatedAt)}</time>
+                      </p>
+                    )}
                   </header>
 
                   <BlogCover post={post} className="blog-cover-hero" />
